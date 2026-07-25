@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EQIS-1 波形ビューア</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+
+    :root {
+      --bg-void: #0B0E14;
+      --panel: #12161F;
+      --panel-raised: #161B26;
+      --grid-line: #1E2430;
+      --hairline: #242B38;
+      --ns: #5B9BD9;
+      --ew: #E8A33D;
+      --ud: #9AA5B1;
+      --alert: #E5484D;
+      --ok: #4FD1A5;
+      --text-primary: #E6E9EF;
+      --text-dim: #6B7480;
+      --text-faint: #454C58;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: var(--bg-void);
+      color: var(--text-primary);
+      font-family: 'Inter', sans-serif;
+      min-height: 100vh;
+      background-image:
+        radial-gradient(ellipse 900px 500px at 15% -10%, rgba(91, 155, 217, 0.06), transparent),
+        radial-gradient(ellipse 700px 500px at 100% 10%, rgba(232, 163, 61, 0.04), transparent);
+    }
+
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    header {
+      padding: 22px 28px 18px;
+      border-bottom: 1px solid var(--hairline);
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+    }
+
+    .brand .station-id {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      color: var(--text-faint);
+      border: 1px solid var(--hairline);
+      padding: 3px 7px;
+      border-radius: 3px;
+    }
+
+    h1 {
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      margin: 0;
+    }
+
+    .clock {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      color: var(--text-dim);
+    }
+
+    main {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 26px 28px 60px;
+      display: grid;
+      grid-template-columns: 300px 1fr;
+      gap: 20px;
+    }
+
+    @media (max-width:860px) {
+      main {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--hairline);
+      border-radius: 8px;
+      padding: 18px;
+    }
+
+    .panel+.panel {
+      margin-top: 16px;
+    }
+
+    .panel-title {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      margin: 0 0 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .panel-title::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: var(--grid-line);
+    }
+
+    .dropzone {
+      border: 1.5px dashed var(--hairline);
+      border-radius: 8px;
+      padding: 26px 14px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color .15s, background .15s;
+    }
+
+    .dropzone:hover,
+    .dropzone.drag {
+      border-color: var(--ns);
+      background: rgba(91, 155, 217, 0.05);
+    }
+
+    .dropzone .icon {
+      font-size: 22px;
+      color: var(--text-faint);
+      margin-bottom: 8px;
+    }
+
+    .dropzone .main-text {
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .dropzone .sub-text {
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-top: 4px;
+    }
+
+    input[type=file] {
+      display: none;
+    }
+
+    .file-chip {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--ok);
+      background: var(--panel-raised);
+      border: 1px solid var(--hairline);
+      border-radius: 4px;
+      padding: 6px 9px;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .field-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12.5px;
+      padding: 7px 0;
+      border-bottom: 1px solid var(--grid-line);
+    }
+
+    .field-row:last-child {
+      border-bottom: none;
+    }
+
+    .field-row .k {
+      color: var(--text-dim);
+    }
+
+    .field-row .v {
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 500;
+    }
+
+    .empty-note {
+      font-size: 12px;
+      color: var(--text-faint);
+      line-height: 1.7;
+    }
+
+    .slider-row {
+      margin-top: 6px;
+    }
+
+    .slider-row label {
+      font-size: 11.5px;
+      color: var(--text-dim);
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+
+    .slider-row .val {
+      color: var(--ns);
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    input[type=range] {
+      width: 100%;
+      accent-color: var(--ns);
+      background: transparent;
+    }
+
+    .readouts {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    @media (max-width:640px) {
+      .readouts {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .readout-card {
+      background: var(--panel);
+      border: 1px solid var(--hairline);
+      border-radius: 8px;
+      padding: 14px 16px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .readout-card .label {
+      font-size: 10.5px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .readout-card .value {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 26px;
+      font-weight: 700;
+      margin-top: 6px;
+      line-height: 1;
+    }
+
+    .readout-card .unit {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-dim);
+      margin-left: 4px;
+    }
+
+    .readout-card.accent-a .value {
+      color: var(--alert);
+    }
+
+    .readout-card.accent-v .value {
+      color: var(--ns);
+    }
+
+    .readout-card.accent-d .value {
+      color: var(--ew);
+    }
+
+    .readout-card.accent-i .value {
+      color: var(--ok);
+    }
+
+    .strip-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 6px;
+    }
+
+    .strip-header .name {
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .strip-header .peak {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      color: var(--text-dim);
+    }
+
+    .legend {
+      display: flex;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    .legend-swatch {
+      width: 14px;
+      height: 2px;
+      border-radius: 1px;
+    }
+
+    canvas.strip {
+      width: 100%;
+      display: block;
+      border-radius: 6px;
+      background:
+        repeating-linear-gradient(to bottom, transparent, transparent 24.9px, var(--grid-line) 25px),
+        var(--bg-void);
+    }
+
+    .strip-wrap {
+      margin-bottom: 22px;
+    }
+
+    .strip-wrap:last-child {
+      margin-bottom: 0;
+    }
+
+    .note {
+      font-size: 11px;
+      color: var(--text-faint);
+      line-height: 1.7;
+      margin-top: 10px;
+    }
+
+    .status {
+      font-size: 11.5px;
+      color: var(--text-dim);
+      margin-top: 8px;
+    }
+
+    .status.busy {
+      color: var(--ew);
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: var(--hairline);
+      border-radius: 3px;
+    }
+  </style>
+</head>
+
+<body>
+
+  <header>
+    <div class="brand">
+      <h1>EQIS-1 Data Viewer</h1>
+      <span class="station-id mono" id="stationBadge">STN --</span>
+    </div>
+    <div class="clock mono" id="clockNow">--</div>
+  </header>
+
+  <main>
+    <div>
+      <div class="panel">
+        <p class="panel-title">CSVファイルを読み込み</p>
+        <div class="dropzone" id="dropzoneAccel">
+          <div class="icon">⌁</div>
+          <div class="main-text">クリック or ドラッグ&ドロップ</div>
+          <div class="sub-text">EQIS-1加速度データを読み込み</div>
+        </div>
+        <input type="file" id="fileInputAccel" accept=".csv">
+        <div id="accelFileChip"></div>
+        <div class="status" id="accelStatus"></div>
+      </div>
+
+      <div class="panel">
+        <p class="panel-title">ドリフト補正</p>
+        <div class="slider-row">
+          <label>ハイパス カットオフ<span class="val" id="cutoffLabel">0.20 Hz</span></label>
+          <input type="range" id="cutoffSlider" min="0.05" max="1.0" step="0.01" value="0.20">
+        </div>
+        <p class="empty-note">加速度→速度→変位の各段階にゼロ位相ハイパスフィルタを適用し、長周期ドリフトを抑えます。値を上げるほど強く抑制されますが、実際の長周期成分も削れます。</p>
+      </div>
+
+      <div class="panel" id="metaPanel">
+        <p class="panel-title">観測情報</p>
+        <div id="metaBody">
+          <p class="empty-note">CSVファイルを読み込むと、観測期間・サンプル数などがここに表示されます。</p>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="readouts">
+        <div class="readout-card accent-a">
+          <div class="label">PGA<span>合成</span></div>
+          <div class="value" id="pgaValue">---<span class="unit">gal</span></div>
+        </div>
+        <div class="readout-card accent-v">
+          <div class="label">PGV<span>合成</span></div>
+          <div class="value" id="pgvValue">---<span class="unit">cm/s</span></div>
+        </div>
+        <div class="readout-card accent-d">
+          <div class="label">PGD<span>合成</span></div>
+          <div class="value" id="pgdValue">---<span class="unit">cm</span></div>
+        </div>
+        <div class="readout-card accent-i">
+          <div class="label">計測震度</div>
+          <div class="value" id="intValue">---<span class="unit"></span></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <p class="panel-title">波形</p>
+        <div class="legend">
+          <div class="legend-item"><span class="legend-swatch" style="background:var(--ns)"></span>X</div>
+          <div class="legend-item"><span class="legend-swatch" style="background:var(--ew)"></span>Y</div>
+          <div class="legend-item"><span class="legend-swatch" style="background:var(--ud)"></span>Z</div>
+        </div>
+
+        <div class="strip-wrap">
+          <div class="strip-header"><span class="name mono">加速度 (gal)</span><span class="peak mono"
+              id="peakAccel">±--</span></div>
+          <canvas class="strip" id="canvasAccel" height="150"></canvas>
+        </div>
+        <div class="strip-wrap">
+          <div class="strip-header"><span class="name mono">速度 (cm/s)</span><span class="peak mono"
+              id="peakVel">±--</span></div>
+          <canvas class="strip" id="canvasVel" height="150"></canvas>
+        </div>
+        <div class="strip-wrap">
+          <div class="strip-header"><span class="name mono">変位 (cm)</span><span class="peak mono"
+              id="peakDisp">±--</span></div>
+          <canvas class="strip" id="canvasDisp" height="150"></canvas>
+        </div>
+        <p class="note">
+          速度・変位はゼロ位相ハイパスフィルタ（周波数領域・実数倍率のみ適用のため位相歪みなし）を挟んだ台形積分による概算です。計測震度は表示中の波形とは別に、気象庁方式のフィルタ（周期特性1/√f・高域遮断fc=10Hz・低域遮断fL=0.5Hz）を適用した合成加速度の0.3秒基準で算出しています。
+        </p>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    /* ==================== Clock ==================== */
+    function tickClock() {
+      const d = new Date();
+      document.getElementById('clockNow').textContent =
+        d.toLocaleDateString('ja-JP') + ' ' + d.toLocaleTimeString('ja-JP');
+    }
+    tickClock(); setInterval(tickClock, 1000);
+
+    /* ==================== State ==================== */
+    const state = {
+      accel: null,   // {t:[], x:[], y:[], z:[], dt}
+      vel: null,
+      disp: null,
+      cutoffHz: 0.20
+    };
+
+    /* ==================== CSV parsing ==================== */
+    function parseAccelCSV(text) {
+      const lines = text.split(/\r?\n/);
+      const t = [], x = [], y = [], z = [];
+      let start = 0;
+      if (lines.length && /timestamp/i.test(lines[0])) start = 1;
+      for (let i = start; i < lines.length; i++) {
+        const line = lines[i];
+        if (!line) continue;
+        const parts = line.split(',');
+        if (parts.length < 4) continue;
+        const ts = parseTimestamp(parts[0]);
+        const xv = parseFloat(parts[1]);
+        const yv = parseFloat(parts[2]);
+        const zv = parseFloat(parts[3]);
+        if (!isFinite(ts) || !isFinite(xv) || !isFinite(yv) || !isFinite(zv)) continue;
+        t.push(ts); x.push(xv); y.push(yv); z.push(zv);
+      }
+      return { t, x, y, z };
+    }
+
+    function parseTimestamp(str) {
+      const m = str.trim().match(/(\d{4})\/(\d{2})\/(\d{2})[ T](\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?/);
+      if (!m) return NaN;
+      const [, Y, Mo, D, H, Mi, S, frac] = m;
+      const ms = frac ? Math.round(parseFloat('0.' + frac) * 1000) : 0;
+      return new Date(+Y, +Mo - 1, +D, +H, +Mi, +S, ms).getTime();
+    }
+
+    function estimateDt(tArr) {
+      const n = Math.min(200, tArr.length - 1);
+      let sum = 0, c = 0;
+      for (let i = 1; i <= n; i++) { const d = tArr[i] - tArr[i - 1]; if (d > 0) { sum += d; c++; } }
+      return c ? (sum / c) / 1000 : 0.01; // seconds
+    }
+
+    /* ==================== File handling (single file) ==================== */
+    function setupDropzone(zoneEl, inputEl, onFile) {
+      zoneEl.addEventListener('click', () => inputEl.click());
+      inputEl.addEventListener('change', e => { if (e.target.files[0]) onFile(e.target.files[0]); });
+      ['dragenter', 'dragover'].forEach(ev => zoneEl.addEventListener(ev, e => {
+        e.preventDefault(); zoneEl.classList.add('drag');
+      }));
+      ['dragleave', 'drop'].forEach(ev => zoneEl.addEventListener(ev, e => {
+        e.preventDefault(); zoneEl.classList.remove('drag');
+      }));
+      zoneEl.addEventListener('drop', e => {
+        const f = Array.from(e.dataTransfer.files).find(f => f.name.endsWith('.csv'));
+        if (f) onFile(f);
+      });
+    }
+
+    setupDropzone(document.getElementById('dropzoneAccel'), document.getElementById('fileInputAccel'),
+      file => handleAccelFile(file));
+
+    document.getElementById('cutoffSlider').addEventListener('input', e => {
+      state.cutoffHz = parseFloat(e.target.value);
+      document.getElementById('cutoffLabel').textContent = state.cutoffHz.toFixed(2) + ' Hz';
+      if (state.accel) { recompute(); }
+    });
+
+    async function handleAccelFile(f) {
+      setStatus('読込・解析中…', true);
+      document.getElementById('accelFileChip').innerHTML =
+        `<div class="file-chip">${f.name}</div>`;
+      const text = await f.text();
+      const parsed = parseAccelCSV(text);
+      if (parsed.t.length < 2) {
+        setStatus('対応していないファイルです。フォーマットを確認してください。', false);
+        return;
+      }
+      const dt = estimateDt(parsed.t);
+      state.accel = { ...parsed, dt };
+      // 重い処理は少し遅延させてUIを更新してから実行
+      await new Promise(r => setTimeout(r, 10));
+      recompute();
+    }
+
+    function setStatus(msg, busy) {
+      const el = document.getElementById('accelStatus');
+      el.textContent = msg;
+      el.className = 'status' + (busy ? ' busy' : '');
+    }
+
+    /* ==================== FFT (radix-2, in-place) ==================== */
+    function nextPow2(n) { let p = 1; while (p < n) p *= 2; return p; }
+
+    function fft(re, im, invert) {
+      const n = re.length;
+      for (let i = 1, j = 0; i < n; i++) {
+        let bit = n >> 1;
+        for (; j & bit; bit >>= 1) j ^= bit;
+        j ^= bit;
+        if (i < j) { [re[i], re[j]] = [re[j], re[i]];[im[i], im[j]] = [im[j], im[i]]; }
+      }
+      for (let len = 2; len <= n; len <<= 1) {
+        const ang = (invert ? 2 : -2) * Math.PI / len;
+        const wr = Math.cos(ang), wi = Math.sin(ang);
+        for (let i = 0; i < n; i += len) {
+          let curWr = 1, curWi = 0;
+          for (let k = 0; k < len / 2; k++) {
+            const ur = re[i + k], ui = im[i + k];
+            const vr = re[i + k + len / 2] * curWr - im[i + k + len / 2] * curWi;
+            const vi = re[i + k + len / 2] * curWi + im[i + k + len / 2] * curWr;
+            re[i + k] = ur + vr; im[i + k] = ui + vi;
+            re[i + k + len / 2] = ur - vr; im[i + k + len / 2] = ui - vi;
+            const nwr = curWr * wr - curWi * wi;
+            const nwi = curWr * wi + curWi * wr;
+            curWr = nwr; curWi = nwi;
+          }
+        }
+      }
+      if (invert) { for (let i = 0; i < n; i++) { re[i] /= n; im[i] /= n; } }
+    }
+
+    // data(実数配列) に対して、周波数依存の実数倍率フィルタ filterFn(freqHz) を
+    // ゼロ位相（位相成分を変えず振幅のみ操作）で適用する。
+    function applyMagnitudeFilter(data, dt, filterFn) {
+      const N = data.length;
+      const Npad = nextPow2(N);
+      const re = new Float64Array(Npad);
+      const im = new Float64Array(Npad);
+      // 端部のギブス現象を抑えるための軽いテーパー（両端5%）
+      const taperLen = Math.floor(N * 0.05) || 1;
+      for (let i = 0; i < N; i++) {
+        let w = 1;
+        if (i < taperLen) w = 0.5 * (1 - Math.cos(Math.PI * i / taperLen));
+        else if (i > N - taperLen) w = 0.5 * (1 - Math.cos(Math.PI * (N - i) / taperLen));
+        re[i] = data[i] * w;
+      }
+      const fs = 1 / dt;
+      fft(re, im, false);
+      for (let k = 0; k < Npad; k++) {
+        const freq = (k <= Npad / 2 ? k : Npad - k) * fs / Npad;
+        const h = filterFn(freq);
+        re[k] *= h; im[k] *= h;
+      }
+      fft(re, im, true);
+      return Array.from(re.slice(0, N));
+    }
+
+    /* ==================== ドリフト補正用ハイパスフィルタ ==================== */
+    // ゼロ位相バターワース風ハイパス（実数倍率のみなので位相歪みなし）
+    function highpassFilterFn(cutoffHz, order = 4) {
+      return (f) => {
+        if (f <= 0) return 0;
+        return 1 / Math.sqrt(1 + Math.pow(cutoffHz / f, 2 * order));
+      };
+    }
+
+    function cumtrapz(arr, dt) {
+      const out = new Array(arr.length);
+      out[0] = 0;
+      for (let i = 1; i < arr.length; i++) {
+        out[i] = out[i - 1] + (arr[i] + arr[i - 1]) / 2 * dt;
+      }
+      return out;
+    }
+
+    /* ==================== 気象庁方式 計測震度 ==================== */
+    // 周期特性フィルタ(1/√f) + 高域遮断(fc=10Hz) + 低域遮断(fL=0.5Hz)
+    function jmaFilterFn(f) {
+      if (f <= 0) return 0;
+      const periodTerm = 1 / Math.sqrt(f);
+      const fc = 10.0;
+      const y = f / fc;
+      const y2 = y * y, y4 = y2 * y2, y6 = y4 * y2, y8 = y4 * y4, y10 = y8 * y2, y12 = y6 * y6;
+      const highCut = 1 / Math.sqrt(1 + 0.694 * y2 + 0.241 * y4 + 0.0557 * y6 + 0.009664 * y8 + 0.00134 * y10 + 0.000155 * y12);
+      const fL = 0.5;
+      const lowCut = Math.sqrt(1 - Math.exp(-Math.pow(f / fL, 3)));
+      return periodTerm * highCut * lowCut;
+    }
+
+    function computeJmaIntensity(accel) {
+      const { x, y, z, dt } = accel;
+      const fx = applyMagnitudeFilter(x, dt, jmaFilterFn);
+      const fy = applyMagnitudeFilter(y, dt, jmaFilterFn);
+      const fz = applyMagnitudeFilter(z, dt, jmaFilterFn);
+      const n = fx.length;
+      const a = new Float64Array(n);
+      for (let i = 0; i < n; i++) a[i] = Math.sqrt(fx[i] * fx[i] + fy[i] * fy[i] + fz[i] * fz[i]);
+
+      // 0.3秒基準: a(t) >= a0 となる合計時間が0.3秒になるa0を求める
+      const sorted = Array.from(a).sort((p, q) => q - p);
+      const idx = Math.max(0, Math.min(sorted.length - 1, Math.round(0.3 / dt) - 1));
+      const a0 = sorted[idx];
+      if (a0 <= 0) return { intensity: null, a0: 0 };
+      const intensity = 2 * Math.log10(a0) + 0.94;
+      return { intensity, a0 };
+    }
+
+    /* ==================== Derived data (速度・変位・震度) ==================== */
+    function recompute() {
+      setStatus('フィルタ・積分・震度算出を計算中…', true);
+      // 非同期化してUIをブロックしすぎないようにする
+      setTimeout(() => {
+        const { x, y, z, dt } = state.accel;
+        const hpFn = highpassFilterFn(state.cutoffHz, 4);
+
+        // 加速度側をハイパスしてから積分(ドリフトの主因である低周波成分を先に除去)
+        const axF = applyMagnitudeFilter(x, dt, hpFn);
+        const ayF = applyMagnitudeFilter(y, dt, hpFn);
+        const azF = applyMagnitudeFilter(z, dt, hpFn);
+
+        let vx = cumtrapz(axF, dt), vy = cumtrapz(ayF, dt), vz = cumtrapz(azF, dt);
+        vx = applyMagnitudeFilter(vx, dt, hpFn);
+        vy = applyMagnitudeFilter(vy, dt, hpFn);
+        vz = applyMagnitudeFilter(vz, dt, hpFn);
+
+        let dx = cumtrapz(vx, dt), dy = cumtrapz(vy, dt), dz = cumtrapz(vz, dt);
+        dx = applyMagnitudeFilter(dx, dt, hpFn);
+        dy = applyMagnitudeFilter(dy, dt, hpFn);
+        dz = applyMagnitudeFilter(dz, dt, hpFn);
+
+        state.vel = { x: vx, y: vy, z: vz };
+        state.disp = { x: dx, y: dy, z: dz };
+
+        const jma = computeJmaIntensity(state.accel);
+
+        updateMeta(jma);
+        drawAll();
+        setStatus('完了', false);
+      }, 10);
+    }
+
+    function vectorMag(x, y, z, i) { return Math.sqrt(x[i] * x[i] + y[i] * y[i] + z[i] * z[i]); }
+    function maxVectorMag(x, y, z) {
+      let m = 0;
+      for (let i = 0; i < x.length; i++) { const v = vectorMag(x, y, z, i); if (v > m) m = v; }
+      return m;
+    }
+
+    /* ==================== Meta panel & readouts ==================== */
+    function updateMeta(jma) {
+      const a = state.accel;
+      const startD = new Date(a.t[0]);
+      const endD = new Date(a.t[a.t.length - 1]);
+      const durSec = (a.t[a.t.length - 1] - a.t[0]) / 1000;
+      const fs = a.dt ? Math.round(1 / a.dt) : 0;
+
+      document.getElementById('stationBadge').textContent = 'EQIS-1';
+      document.getElementById('metaBody').innerHTML = `
+    <div class="field-row"><span class="k">開始時刻</span><span class="v">${startD.toLocaleString('ja-JP')}</span></div>
+    <div class="field-row"><span class="k">終了時刻</span><span class="v">${endD.toLocaleString('ja-JP')}</span></div>
+    <div class="field-row"><span class="k">継続時間</span><span class="v">${durSec.toFixed(1)} s</span></div>
+    <div class="field-row"><span class="k">サンプル数</span><span class="v">${a.t.length.toLocaleString()}</span></div>
+    <div class="field-row"><span class="k">サンプリング</span><span class="v">${fs} Hz</span></div>
+  `;
+
+      const pga = maxVectorMag(a.x, a.y, a.z);
+      const pgv = maxVectorMag(state.vel.x, state.vel.y, state.vel.z);
+      const pgd = maxVectorMag(state.disp.x, state.disp.y, state.disp.z);
+
+      document.getElementById('pgaValue').innerHTML = pga.toFixed(1) + '<span class="unit">gal</span>';
+      document.getElementById('pgvValue').innerHTML = pgv.toFixed(1) + '<span class="unit">cm/s</span>';
+      document.getElementById('pgdValue').innerHTML = pgd.toFixed(1) + '<span class="unit">cm</span>';
+      document.getElementById('intValue').innerHTML =
+        (jma.intensity !== null ? jma.intensity.toFixed(2) : '--') + '<span class="unit"></span>';
+
+      const maxAbs = arr => Math.max(...arr.map(Math.abs));
+      document.getElementById('peakAccel').textContent = '±' + Math.max(maxAbs(a.x), maxAbs(a.y), maxAbs(a.z)).toFixed(1);
+      document.getElementById('peakVel').textContent = '±' + Math.max(maxAbs(state.vel.x), maxAbs(state.vel.y), maxAbs(state.vel.z)).toFixed(1);
+      document.getElementById('peakDisp').textContent = '±' + Math.max(maxAbs(state.disp.x), maxAbs(state.disp.y), maxAbs(state.disp.z)).toFixed(1);
+    }
+
+    /* ==================== Waveform rendering (min/max decimated) ==================== */
+    function drawWaveform(canvas, series) {
+      const dpr = window.devicePixelRatio || 1;
+      const cssWidth = canvas.clientWidth || canvas.parentElement.clientWidth;
+      const cssHeight = 150;
+      canvas.width = cssWidth * dpr;
+      canvas.height = cssHeight * dpr;
+      canvas.style.height = cssHeight + 'px';
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, cssWidth, cssHeight);
+
+      const allVals = series.flatMap(s => s.data);
+      const maxAbs = Math.max(1e-6, ...allVals.map(Math.abs));
+      const mid = cssHeight / 2;
+      const scale = (cssHeight * 0.46) / maxAbs;
+
+      ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(0, mid); ctx.lineTo(cssWidth, mid); ctx.stroke();
+
+      series.forEach(s => {
+        const data = s.data;
+        const n = data.length;
+        ctx.strokeStyle = s.color;
+        ctx.lineWidth = 1;
+        ctx.globalAlpha = 0.9;
+        ctx.shadowColor = s.color;
+        ctx.shadowBlur = 3;
+        ctx.beginPath();
+        const pxCount = Math.floor(cssWidth);
+        for (let px = 0; px < pxCount; px++) {
+          const i0 = Math.floor(px / pxCount * n);
+          const i1 = Math.max(i0 + 1, Math.floor((px + 1) / pxCount * n));
+          let mn = Infinity, mx = -Infinity;
+          for (let i = i0; i < i1 && i < n; i++) {
+            const v = data[i];
+            if (v < mn) mn = v; if (v > mx) mx = v;
+          }
+          if (mn === Infinity) { mn = 0; mx = 0; }
+          const y1 = mid - mx * scale;
+          const y2 = mid - mn * scale;
+          ctx.moveTo(px, y1);
+          ctx.lineTo(px, y2);
+        }
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+        ctx.globalAlpha = 1;
+      });
+    }
+
+    function drawAll() {
+      if (!state.accel) return;
+      drawWaveform(document.getElementById('canvasAccel'),
+        [{ data: state.accel.x, color: getVar('--ns') }, { data: state.accel.y, color: getVar('--ew') }, { data: state.accel.z, color: getVar('--ud') }]);
+      drawWaveform(document.getElementById('canvasVel'),
+        [{ data: state.vel.x, color: getVar('--ns') }, { data: state.vel.y, color: getVar('--ew') }, { data: state.vel.z, color: getVar('--ud') }]);
+      drawWaveform(document.getElementById('canvasDisp'),
+        [{ data: state.disp.x, color: getVar('--ns') }, { data: state.disp.y, color: getVar('--ew') }, { data: state.disp.z, color: getVar('--ud') }]);
+    }
+
+    function getVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+    window.addEventListener('resize', drawAll);
+  </script>
+</body>
+
+</html>
