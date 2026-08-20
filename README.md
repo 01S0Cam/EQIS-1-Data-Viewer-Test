@@ -20,4 +20,4 @@ EQIS-1の加速度データが保存されたCSVを読み込んでPGA,PGD,PGV,�
 もしご利用になられる場合はファイルの変換や出力形式の変更をお願いします。
 
 ## 動作イメージ
-<img width="1148" height="846" alt="Image" src="https://github.com/user-attachments/assets/7855d496-abb5-43db-838b-addea3b725e7" />
+<img width="929" height="694" alt="Image" src="https://github.com/user-attachments/assets/455dd67f-200b-4205-b2eb-818553d5db1a" />
