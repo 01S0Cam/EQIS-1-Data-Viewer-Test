@@ -4,10 +4,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>EQIS-1 波形ビューア</title>
+  <title>EQIS-1 Data Viewer</title>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
-    
+
     :root {
       --bg-void: #0B0E14;
       --panel: #12161F;
@@ -123,6 +123,7 @@
       display: flex;
       align-items: center;
       gap: 8px;
+      gap: 10px;
     }
 
     .panel-title::after {
@@ -130,6 +131,30 @@
       flex: 1;
       height: 1px;
       background: var(--grid-line);
+    }
+
+    .export-btn {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10.5px;
+      letter-spacing: 0.05em;
+      color: var(--text-dim);
+      background: var(--panel-raised);
+      border: 1px solid var(--hairline);
+      border-radius: 4px;
+      padding: 4px 9px;
+      cursor: pointer;
+      text-transform: none;
+      order: 2;
+    }
+
+    .export-btn:hover {
+      border-color: var(--ns);
+      color: var(--ns);
+    }
+
+    .export-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
     }
 
     .dropzone {
@@ -394,7 +419,7 @@
         <p class="panel-title">CSVファイルを読み込み</p>
         <div class="dropzone" id="dropzoneAccel">
           <div class="icon">📁</div>
-          <div class="main-text">クリック or ドラッグ&ドロップ</div>
+          <div class="main-text">ファイル選択<br>or<br>ドラッグ&ドロップ</div>
           <div class="sub-text">加速度データ(CSV)を読み込み</div>
         </div>
         <input type="file" id="fileInputAccel" accept=".csv">
@@ -413,9 +438,9 @@
       </div>
 
       <div class="panel" id="metaPanel">
-        <p class="panel-title">観測情報</p>
+        <p class="panel-title">ファイル情報</p>
         <div id="metaBody">
-          <p class="empty-note">CSVファイルを読み込むとデータの詳細が表示されます。</p>
+          <p class="empty-note">CSVファイルを読み込むとファイル情報が表示されます。</p>
         </div>
       </div>
     </div>
@@ -441,7 +466,9 @@
       </div>
 
       <div class="panel">
-        <p class="panel-title">波形</p>
+        <p class="panel-title">波形
+          <button id="exportPngBtn" class="export-btn">PNG保存</button>
+        </p>
         <div class="legend">
           <div class="legend-item"><span class="legend-swatch" style="background:var(--ns)"></span>X</div>
           <div class="legend-item"><span class="legend-swatch" style="background:var(--ew)"></span>Y</div>
@@ -451,17 +478,17 @@
         <div class="strip-wrap">
           <div class="strip-header"><span class="name mono">加速度 (gal)</span><span class="peak mono"
               id="peakAccel">±--</span></div>
-          <canvas class="strip" id="canvasAccel" height="150"></canvas>
+          <canvas class="strip" id="canvasAccel" height="59"></canvas>
         </div>
         <div class="strip-wrap">
           <div class="strip-header"><span class="name mono">速度 (cm/s)</span><span class="peak mono"
               id="peakVel">±--</span></div>
-          <canvas class="strip" id="canvasVel" height="150"></canvas>
+          <canvas class="strip" id="canvasVel" height="59"></canvas>
         </div>
         <div class="strip-wrap">
           <div class="strip-header"><span class="name mono">変位 (cm)</span><span class="peak mono"
               id="peakDisp">±--</span></div>
-          <canvas class="strip" id="canvasDisp" height="150"></canvas>
+          <canvas class="strip" id="canvasDisp" height="59"></canvas>
         </div>
         <p class="note">
           速度・変位はゼロ位相ハイパスフィルタ（周波数領域・実数倍率のみ適用のため位相歪みなし）を挟んだ台形積分による概算です。<br>
@@ -550,7 +577,7 @@
     });
 
     async function handleAccelFile(f) {
-      setStatus('読込・解析中…', true);
+      setStatus('読込中', true);
       document.getElementById('accelFileChip').innerHTML =
         `<div class="file-chip">${f.name}</div>`;
       const text = await f.text();
@@ -681,7 +708,7 @@
 
     /* ==================== Derived data (速度・変位・震度) ==================== */
     function recompute() {
-      setStatus('読み込み中…', true);
+      setStatus('読込中', true);
       // 非同期化してUIをブロックしすぎないようにする
       setTimeout(() => {
         const { x, y, z, dt } = state.accel;
@@ -709,7 +736,7 @@
 
         updateMeta(jma);
         drawAll();
-        setStatus('アップロード完了', false);
+        setStatus('読込完了', false);
       }, 10);
     }
 
@@ -817,6 +844,91 @@
     function getVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
 
     window.addEventListener('resize', drawAll);
+
+    /* ==================== PNG export ==================== */
+    document.getElementById('exportPngBtn').addEventListener('click', exportWaveformsAsPNG);
+
+    function exportWaveformsAsPNG() {
+      if (!state.accel) {
+        alert('CSVファイルが読み込まれていません。');
+        return;
+      }
+
+      const strips = [
+        { canvas: document.getElementById('canvasAccel'), title: '加速度 (gal)', peak: document.getElementById('peakAccel').textContent },
+        { canvas: document.getElementById('canvasVel'), title: '速度 (cm/s)', peak: document.getElementById('peakVel').textContent },
+        { canvas: document.getElementById('canvasDisp'), title: '変位 (cm)', peak: document.getElementById('peakDisp').textContent },
+      ];
+
+      const dpr = window.devicePixelRatio || 1;
+      const width = strips[0].canvas.clientWidth;
+      const stripH = 150;
+      const headerH = 34;
+      const topMargin = 70;
+      const gap = 20;
+      const totalH = topMargin + strips.length * (headerH + stripH + gap);
+
+      const out = document.createElement('canvas');
+      out.width = width * dpr;
+      out.height = totalH * dpr;
+      const ctx = out.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // 背景
+      ctx.fillStyle = getVar('--bg-void');
+      ctx.fillRect(0, 0, width, totalH);
+
+      // タイトル（観測情報）
+      ctx.fillStyle = getVar('--text-primary');
+      ctx.font = '700 16px Inter, sans-serif';
+      ctx.fillText('EQIS-1 Data', 4, 26);
+
+      ctx.fillStyle = getVar('--text-dim');
+      ctx.font = '11px "JetBrains Mono", monospace';
+      const startD = new Date(state.accel.t[0]);
+      const fs = state.accel.dt ? Math.round(1 / state.accel.dt) : 0;
+      ctx.fillText(
+        `${startD.toLocaleString('ja-JP')}  |  ${fs}Hz  |  ${state.accel.t.length.toLocaleString()} samples`,
+        4, 46
+      );
+
+      let y = topMargin;
+      strips.forEach(s => {
+        // 見出し
+        ctx.fillStyle = getVar('--text-primary');
+        ctx.font = '600 13px "JetBrains Mono", monospace';
+        ctx.fillText(s.title, 4, y + 16);
+
+        ctx.fillStyle = getVar('--text-dim');
+        ctx.textAlign = 'right';
+        ctx.fillText(s.peak, width - 4, y + 16);
+        ctx.textAlign = 'left';
+
+        // 波形canvasをそのまま貼り付け
+        ctx.drawImage(s.canvas, 0, y + headerH, width, stripH);
+
+        y += headerH + stripH + gap;
+      });
+
+      // ダウンロード
+      const filename = `eqis1_waveform_${formatTimestampForFilename(state.accel.t[0])}.png`;
+      out.toBlob(blob => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }, 'image/png');
+    }
+
+    function formatTimestampForFilename(epochMs) {
+      const d = new Date(epochMs);
+      const pad = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+    }
   </script>
 </body>
 
